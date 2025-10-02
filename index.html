@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Feray❤️Emin</title>
+  <style>
+    body { 
+      margin: 0; 
+      background: black; 
+      overflow: hidden; 
+      font-family: Arial, sans-serif;
+    }
+    canvas { display: block; }
+    #loading {
+      position: absolute;
+      top: 40%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      color: white;
+      font-size: 20px;
+      z-index: 100;
+    }
+    #error {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      color: red;
+      font-size: 18px;
+      text-align: center;
+      z-index: 100;
+      display: none;
+    }
+    #percentageDisplay {
+      position: absolute;
+      top: 55%;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+    }
+    .circle {
+      width: 100px;
+      height: 100px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 15px rgba(170, 0, 255, 0.7);
+      background: conic-gradient(#aa00ff 0%, #333 0%);
+    }
+    .percentage {
+      color: white;
+      font-size: 18px;
+      font-weight: bold;
+      background-color: rgba(0, 0, 0, 0.5);
+      border-radius: 50%;
+      width: 70px;
+      height: 70px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+  </style>
+</head>
+<body>
+  <div id="loading">Gül yükleniyor...</div>
+  <div id="error">Üzgünüm, gül modeli yüklenemedi! (GLB dosyasını kontrol et veya sunucu aç)</div>
+  <div id="percentageDisplay">
+    <div class="circle">
+      <span class="percentage">%0</span>
+    </div>
+  </div>
+
+  <script type="module">
+    // CDN import'ları (aynı, CORS güvenli)
+    import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.module.js?crossorigin=anonymous';
+    import { OrbitControls } from 'https://cdn.jsdelivr.net/npm/three@0.158.0/examples/jsm/controls/OrbitControls.js?crossorigin=anonymous';
+    import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.158.0/examples/jsm/loaders/GLTFLoader.js?crossorigin=anonymous';
+
+    // Sahne setup
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap; // Yumuşak gölgeler
+    document.body.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    controls.enableZoom = true; // Yakınlaştırma izin ver
+
+    // Işıklar (gül için daha yumuşak, romantik)
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.7); // Biraz artırdım
+    scene.add(ambientLight);
+    const directionalLight = new THREE.DirectionalLight(0xffffff, 0.9);
+    directionalLight.position.set(5, 5, 5);
+    directionalLight.castShadow = true;
+    scene.add(directionalLight);
+
+    // UI elementleri
+    const loadingText = document.getElementById('loading');
+    const errorText = document.getElementById('error');
+    const circle = document.querySelector('.circle');
+    const percentText = document.querySelector('.percentage');
+
+    // Yeni gül modeli (red_rose.glb)
+    let rose;
+    const loader = new GLTFLoader();
+    const modelUrl = './red_rose.glb'; // Yeni model adı buraya!
+
+    loader.load(
+      modelUrl,
+      (gltf) => {
+        console.log('Yeni gül modeli başarıyla yüklendi! (10 MB)'); // Konsola yaz
+        rose = gltf.scene;
+        rose.position.set(0, -1, 0); // Pozisyon (modeline göre ayarla, eğer sapı uzun değilse y=0 yap)
+        rose.scale.set(0.5, 0.5, 0.5); // Başlangıç scale (yeni model için 0.5 ideal, test et)
+        scene.add(rose);
+
+        // Modelin mesh'lerini gölge için hazırla
+        if (rose) {
+          rose.traverse((child) => {
+            if (child.isMesh) {
+              child.castShadow = true;
+              child.receiveShadow = true; // Gölge al
+            }
+          });
+        }
+
+        // Eğer model animasyonluysa otomatik oynat (GLTF mixer)
+        if (gltf.animations && gltf.animations.length > 0) {
+          const mixer = new THREE.AnimationMixer(rose);
+          gltf.animations.forEach((clip) => {
+            mixer.clipAction(clip).play();
+          });
+          // Animate'e mixer.update ekle (aşağıda)
+        }
+
+        // UI gizle
+        loadingText.style.display = 'none';
+        document.getElementById('percentageDisplay').style.display = 'none';
+      },
+      (progress) => {
+        // Progress (10 MB için hassas)
+        if (progress.total) {
+          const percent = Math.round((progress.loaded / progress.total) * 100);
+          percentText.textContent = `%${percent}`;
+          circle.style.background = `conic-gradient(#aa00ff ${percent}%, #333 ${percent}% 100%)`;
+          console.log(`Yükleme: ${percent}% (${(progress.loaded / 1024 / 1024).toFixed(1)} MB / ${(progress.total / 1024 / 1024).toFixed(1)} MB)`); // Konsola detay
+        }
+      },
+      (error) => {
+        console.error('Model yükleme hatası:', error);
+        loadingText.style.display = 'none';
+        document.getElementById('percentageDisplay').style.display = 'none';
+        errorText.style.display = 'block';
+
+        // Fallback: Basit gül (hızlı yüklenir)
+        const fallbackGeometry = new THREE.SphereGeometry(0.5, 32, 32);
+        const fallbackMaterial = new THREE.MeshLambertMaterial({ color: 0xff0000 });
+        const fallbackRose = new THREE.Mesh(fallbackGeometry, fallbackMaterial);
+        fallbackRose.position.set(0, 0, 0);
+        fallbackRose.castShadow = true;
+        scene.add(fallbackRose);
+        rose = fallbackRose;
+
+        const stemGeometry = new THREE.CylinderGeometry(0.05, 0.05, 2, 8);
+        const stemMaterial = new THREE.MeshLambertMaterial({ color: 0x228B22 });
+        const stem = new THREE.Mesh(stemGeometry, stemMaterial);
+        stem.position.set(0, -1.5, 0);
+        stem.castShadow = true;
+        scene.add(stem);
+      }
+    );
+
+    camera.position.set(0, 0, 5); // Kamera pozisyonu (modeli iyi görsün)
+
+    // Partiküller (mor, romantik etki)
+    const particleCount = window.innerWidth < 768 ? 200 : 500;
+    const particles = new THREE.BufferGeometry();
+    const positions = new Float32Array(particleCount * 3);
+    for (let i = 0; i < particleCount * 3; i += 3) {
+      positions[i] = (Math.random() - 0.5) * 20;
+      positions[i + 1] = (Math.random() - 0.5) * 20;
+      positions[i + 2] = (Math.random() - 0.5) * 20;
+    }
+    particles.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    const particleMaterial = new THREE.PointsMaterial({ 
+      color: 0xaa00ff, size: 0.05, transparent: true, opacity: 0.8 
+    });
+    const particleSystem = new THREE.Points(particles, particleMaterial);
+    scene.add(particleSystem);
+
+    const clock = new THREE.Clock();
+    let mixer; // Animasyon mixer (eğer GLB animasyonluysa)
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const elapsed = clock.getElapsedTime();
+      const delta = clock.getDelta();
+
+      // Gül animasyonu
+      if (rose) {
+        const growDuration = 4.0;
+        if (elapsed < growDuration) {
+          const scale = Math.min(1.0, 0.5 + 0.5 * (elapsed / growDuration)); // Max scale 1.0 (yeni model için)
+          rose.scale.set(scale, scale, scale);
+        }
+        rose.rotation.y += 0.005; // Yavaş dönme
+        rose.rotation.x = Math.sin(elapsed * 0.5) * 0.1; // Hafif sallanma
+
+        // Eğer animasyonluysa mixer güncelle
+        if (mixer) mixer.update(delta);
+      }
+
+      // Partiküller
+      particleSystem.rotation.y += 0.002;
+      particleSystem.rotation.x = Math.sin(elapsed * 0.3) * 0.1;
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    animate();
+
+    // Resize
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>
